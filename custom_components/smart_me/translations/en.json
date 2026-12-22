@@ -27,10 +27,12 @@
           "apartment_meter": "Apartment meter (your consumption)",
           "solar_meter": "Solar meter (shared PV production)",
           "grid_meter": "Main building grid meter (optional, enables exact ZEV calculation)",
+          "wallbox_meter": "Wallbox / EV charger meter (optional, separate smart-me meter)",
           "solar_divisor": "Solar pool divisor (only used without main grid meter)"
         },
         "data_description": {
           "grid_meter": "When selected, your apartment's solar share is calculated from the building's exact solar vs. grid ratio (ZEV). When empty, the solar meter divided by the divisor is used as your available solar pool.",
+          "wallbox_meter": "Optional separate smart-me meter for your EV wallbox. Creates Wallbox Solar/Grid energy & power sensors plus an oscillation-free Wallbox Available Solar Power sensor for PV surplus charging.",
           "solar_divisor": "1 = full solar meter as pool (100% solar as long as PV >= your consumption). Set to the number of apartments (e.g. 16) for an equal share."
         }
       }

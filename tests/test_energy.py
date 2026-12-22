@@ -202,5 +202,86 @@ class TestPowerSnapshot(unittest.TestCase):
         self.assertAlmostEqual(snap.building_surplus_w, 0.0)
 
 
+class TestWallboxIntegration(unittest.TestCase):
+    def test_zev_wallbox_energy_split(self) -> None:
+        # Roof 8 kWh, Grid import 4 kWh -> 2/3 solar share.
+        # Apartment uses 3 kWh (2 solar, 1 grid), Wallbox uses 6 kWh (4 solar, 2 grid).
+        prev = MeterCounters(
+            100.0, 500.0, grid_import_kwh=1000.0, grid_export_kwh=200.0, wallbox_kwh=50.0
+        )
+        curr = MeterCounters(
+            103.0, 508.0, grid_import_kwh=1004.0, grid_export_kwh=200.0, wallbox_kwh=56.0
+        )
+        step = calculate_energy_step(prev, curr)
+        self.assertAlmostEqual(step.apartment_solar_kwh, 2.0)
+        self.assertAlmostEqual(step.apartment_grid_kwh, 1.0)
+        self.assertAlmostEqual(step.wallbox_total_kwh, 6.0)
+        self.assertAlmostEqual(step.wallbox_solar_kwh, 4.0)
+        self.assertAlmostEqual(step.wallbox_grid_kwh, 2.0)
+
+    def test_surplus_charging_target_is_oscillation_free(self) -> None:
+        apt = {"activePower": 500.0, "activePowerUnit": "W"}
+        solar = {
+            "activePower": -10.0,
+            "activePowerUnit": "kW",
+            "counterReading": -500.0,
+        }
+
+        # Before wallbox starts: building exports 4000 W -> available = 4000 W
+        grid_idle = {"activePower": -4.0, "activePowerUnit": "kW"}
+        wb_idle = {"activePower": 0.0, "activePowerUnit": "W"}
+        snap_idle = calculate_power_snapshot(
+            apt, solar, grid_idle, wb_idle, require_grid=True, require_wallbox=True
+        )
+        assert snap_idle is not None
+        self.assertAlmostEqual(snap_idle.building_surplus_w, 4000.0)
+        self.assertAlmostEqual(snap_idle.wallbox_available_solar_w, 4000.0)
+
+        # Wallbox ramps up to 3680 W -> building surplus drops to 320 W,
+        # but wallbox_available_solar_w stays steady at 320 + 3680 = 4000 W!
+        grid_charging = {"activePower": -0.32, "activePowerUnit": "kW"}
+        wb_charging = {"activePower": 3680.0, "activePowerUnit": "W"}
+        snap_charging = calculate_power_snapshot(
+            apt,
+            solar,
+            grid_charging,
+            wb_charging,
+            require_grid=True,
+            require_wallbox=True,
+        )
+        assert snap_charging is not None
+        self.assertAlmostEqual(snap_charging.building_surplus_w, 320.0)
+        self.assertAlmostEqual(snap_charging.wallbox_solar_w, 3680.0)
+        self.assertAlmostEqual(snap_charging.wallbox_grid_w, 0.0)
+        self.assertAlmostEqual(snap_charging.wallbox_available_solar_w, 4000.0)
+
+    def test_pool_fallback_with_wallbox(self) -> None:
+        # No main grid meter: 6 kWh solar pool shared between 2 kWh apt + 6 kWh wallbox = 8 kWh total (75% solar).
+        prev = MeterCounters(10.0, 100.0, wallbox_kwh=20.0)
+        curr = MeterCounters(12.0, 106.0, wallbox_kwh=26.0)
+        step = calculate_energy_step(prev, curr, solar_divisor=1.0)
+        self.assertAlmostEqual(step.solar_share, 0.75)
+        self.assertAlmostEqual(step.apartment_solar_kwh, 1.5)
+        self.assertAlmostEqual(step.apartment_grid_kwh, 0.5)
+        self.assertAlmostEqual(step.wallbox_solar_kwh, 4.5)
+        self.assertAlmostEqual(step.wallbox_grid_kwh, 1.5)
+
+    def test_extract_and_serialize_with_wallbox(self) -> None:
+        apt = {"counterReadingImport": 100.0, "counterReadingUnit": "kWh"}
+        solar = {"counterReadingExport": 500.0, "counterReadingUnit": "kWh"}
+        grid = {
+            "counterReadingImport": 200.0,
+            "counterReadingExport": 80.0,
+            "counterReadingUnit": "kWh",
+        }
+        wb = {"counterReadingImport": 15000.0, "counterReadingUnit": "Wh"}
+        counters = extract_meter_counters(
+            apt, solar, grid, wb, require_grid=True, require_wallbox=True
+        )
+        assert counters is not None
+        self.assertAlmostEqual(counters.wallbox_kwh, 15.0)
+        self.assertEqual(MeterCounters.from_dict(counters.to_dict()), counters)
+
+
 if __name__ == "__main__":
     unittest.main()

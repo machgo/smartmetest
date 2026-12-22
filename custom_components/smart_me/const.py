@@ -6,6 +6,7 @@ DEFAULT_SCAN_INTERVAL = 60  # seconds
 CONF_APARTMENT_METER = "apartment_meter"
 CONF_SOLAR_METER = "solar_meter"
 CONF_GRID_METER = "grid_meter"
+CONF_WALLBOX_METER = "wallbox_meter"
 CONF_SOLAR_DIVISOR = "solar_divisor"
 DEFAULT_SOLAR_DIVISOR = 1.0
 

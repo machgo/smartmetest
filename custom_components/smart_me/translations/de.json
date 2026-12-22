@@ -27,10 +27,12 @@
           "apartment_meter": "Wohnungszähler (dein Verbrauch)",
           "solar_meter": "Solarzähler (Gemeinschafts-PV)",
           "grid_meter": "Hauptzähler / Netzanschluss (optional, für exakte ZEV-Berechnung)",
+          "wallbox_meter": "Wallbox-Zähler (optional, separater smart-me Zähler)",
           "solar_divisor": "Solar-Teiler (nur ohne Hauptzähler verwendet)"
         },
         "data_description": {
           "grid_meter": "Wenn ausgewählt, wird der Solaranteil deiner Wohnung exakt aus dem Solar-/Netz-Verhältnis des gesamten Gebäudes berechnet (ZEV). Wenn leer, wird der Solarzähler geteilt durch den Solar-Teiler als Pool verwendet.",
+          "wallbox_meter": "Optionaler separater smart-me Zähler für deine Wallbox. Erstellt Wallbox Solar-/Netz-Sensoren (kWh & W) sowie die oszillationsfreie verfügbare Solar-Ladeleistung für PV-Überschussladen.",
           "solar_divisor": "1 = gesamter Solarzähler als Pool (100 % Solar, solange PV >= dein Verbrauch). Auf die Anzahl Wohnungen (z. B. 16) stellen für einen gleichmäßigen Anteil."
         }
       }

@@ -34,6 +34,7 @@ class MeterCounters:
     solar_kwh: float
     grid_import_kwh: float | None = None
     grid_export_kwh: float | None = None
+    wallbox_kwh: float | None = None
 
     def to_dict(self) -> dict[str, float | None]:
         """Serialize to a JSON-friendly dict for RestoreSensor attributes."""
@@ -42,6 +43,7 @@ class MeterCounters:
             "solar_kwh": self.solar_kwh,
             "grid_import_kwh": self.grid_import_kwh,
             "grid_export_kwh": self.grid_export_kwh,
+            "wallbox_kwh": self.wallbox_kwh,
         }
 
     @classmethod
@@ -55,36 +57,46 @@ class MeterCounters:
             return None
         grid_in = data.get("grid_import_kwh")
         grid_out = data.get("grid_export_kwh")
+        wallbox = data.get("wallbox_kwh")
         if grid_in is not None and not isinstance(grid_in, (int, float)):
             grid_in = None
         if grid_out is not None and not isinstance(grid_out, (int, float)):
             grid_out = None
+        if wallbox is not None and not isinstance(wallbox, (int, float)):
+            wallbox = None
         return cls(
             apartment_kwh=float(apt),
             solar_kwh=float(solar),
             grid_import_kwh=float(grid_in) if grid_in is not None else None,
             grid_export_kwh=float(grid_out) if grid_out is not None else None,
+            wallbox_kwh=float(wallbox) if wallbox is not None else None,
         )
 
 
 @dataclass(frozen=True)
 class EnergyStep:
-    """Result of splitting one interval's apartment energy into solar and grid."""
+    """Result of splitting one interval's apartment & wallbox energy into solar and grid."""
 
     apartment_total_kwh: float
     apartment_solar_kwh: float
     apartment_grid_kwh: float
     solar_share: float  # 0.0 .. 1.0
+    wallbox_total_kwh: float = 0.0
+    wallbox_solar_kwh: float = 0.0
+    wallbox_grid_kwh: float = 0.0
 
 
 @dataclass(frozen=True)
 class PowerSnapshot:
-    """Instantaneous power split for the apartment and building (all in W / %)."""
+    """Instantaneous power split for apartment, wallbox, and building (all in W / %)."""
 
     apartment_solar_w: float
     apartment_grid_w: float
     building_solar_share_pct: float  # 0.0 .. 100.0
     building_surplus_w: float
+    wallbox_solar_w: float = 0.0
+    wallbox_grid_w: float = 0.0
+    wallbox_available_solar_w: float = 0.0
 
 
 def _extract_apartment_kwh(device: dict[str, Any]) -> float | None:
@@ -131,8 +143,10 @@ def extract_meter_counters(
     apartment_device: dict[str, Any] | None,
     solar_device: dict[str, Any] | None,
     grid_device: dict[str, Any] | None = None,
+    wallbox_device: dict[str, Any] | None = None,
     *,
     require_grid: bool = False,
+    require_wallbox: bool = False,
 ) -> MeterCounters | None:
     """Extract normalized kWh counters from raw smart-me device dicts."""
     if not apartment_device or not solar_device:
@@ -153,11 +167,20 @@ def extract_meter_counters(
             return None
         grid_in, grid_out = grid_pair
 
+    wb_kwh: float | None = None
+    if require_wallbox or wallbox_device is not None:
+        if not wallbox_device:
+            return None
+        wb_kwh = _extract_apartment_kwh(wallbox_device)
+        if wb_kwh is None:
+            return None
+
     return MeterCounters(
         apartment_kwh=apt_kwh,
         solar_kwh=solar_kwh,
         grid_import_kwh=grid_in,
         grid_export_kwh=grid_out,
+        wallbox_kwh=wb_kwh,
     )
 
 
@@ -166,21 +189,30 @@ def calculate_energy_step(
     current: MeterCounters,
     solar_divisor: float = 1.0,
 ) -> EnergyStep:
-    """Calculate apartment solar & grid energy deltas between two counter snapshots.
+    """Calculate apartment & optional wallbox solar/grid energy deltas.
 
     When main grid meter counters (grid_import_kwh / grid_export_kwh) are present
     on both snapshots, uses the exact ZEV building solar-share formula:
       - Building solar self-consumption = max(0, d_solar - d_grid_out)
       - If d_grid_in == 0 and solar was produced/exported: solar_share = 1.0
       - Otherwise: solar_share = d_solar_used / (d_solar_used + d_grid_in)
-      - apartment_solar = d_apt * solar_share
-      - apartment_grid  = d_apt - apartment_solar
+      - Each consumer (apartment, wallbox) receives its delta * solar_share.
 
     Without a main grid meter, falls back to the solar pool model with
-    available solar = d_solar / max(1.0, solar_divisor).
+    available solar = d_solar / max(1.0, solar_divisor) shared across apartment
+    + wallbox.
     """
     d_apt = max(0.0, current.apartment_kwh - previous.apartment_kwh)
     d_solar = max(0.0, current.solar_kwh - previous.solar_kwh)
+
+    has_wallbox = (
+        previous.wallbox_kwh is not None and current.wallbox_kwh is not None
+    )
+    d_wb = (
+        max(0.0, current.wallbox_kwh - previous.wallbox_kwh)  # type: ignore[operator]
+        if has_wallbox
+        else 0.0
+    )
 
     has_grid = (
         previous.grid_import_kwh is not None
@@ -206,21 +238,30 @@ def calculate_energy_step(
 
         apt_solar = d_apt * solar_share
         apt_grid = d_apt - apt_solar
+        wb_solar = d_wb * solar_share
+        wb_grid = d_wb - wb_solar
     else:
         divisor = max(1.0, float(solar_divisor))
         d_solar_avail = d_solar / divisor
-        apt_solar = min(d_apt, d_solar_avail)
-        apt_grid = max(0.0, d_apt - apt_solar)
-        if d_apt > 0.0:
-            solar_share = apt_solar / d_apt
+        d_total = d_apt + d_wb
+        total_solar = min(d_total, d_solar_avail)
+        if d_total > 0.0:
+            solar_share = total_solar / d_total
         else:
             solar_share = 1.0 if d_solar_avail > 0.0 else 0.0
+        apt_solar = d_apt * solar_share
+        apt_grid = max(0.0, d_apt - apt_solar)
+        wb_solar = d_wb * solar_share
+        wb_grid = max(0.0, d_wb - wb_solar)
 
     return EnergyStep(
         apartment_total_kwh=d_apt,
         apartment_solar_kwh=apt_solar,
         apartment_grid_kwh=apt_grid,
         solar_share=solar_share,
+        wallbox_total_kwh=d_wb,
+        wallbox_solar_kwh=wb_solar,
+        wallbox_grid_kwh=wb_grid,
     )
 
 
@@ -253,11 +294,13 @@ def calculate_power_snapshot(
     apartment_device: dict[str, Any] | None,
     solar_device: dict[str, Any] | None,
     grid_device: dict[str, Any] | None = None,
+    wallbox_device: dict[str, Any] | None = None,
     *,
     solar_divisor: float = 1.0,
     require_grid: bool = False,
+    require_wallbox: bool = False,
 ) -> PowerSnapshot | None:
-    """Calculate live apartment solar/grid power and building solar share."""
+    """Calculate live apartment/wallbox solar & grid power and surplus charging target."""
     if not apartment_device or not solar_device:
         return None
 
@@ -267,6 +310,18 @@ def calculate_power_snapshot(
         return None
 
     p_apt = max(0.0, to_watts(float(raw_apt), apartment_device.get("activePowerUnit")))
+
+    p_wb = 0.0
+    if require_wallbox or wallbox_device is not None:
+        if not wallbox_device or wallbox_device.get("activePower") is None:
+            return None
+        p_wb = max(
+            0.0,
+            to_watts(
+                float(wallbox_device["activePower"]),
+                wallbox_device.get("activePowerUnit"),
+            ),
+        )
 
     if require_grid or grid_device is not None:
         if not grid_device or grid_device.get("activePower") is None:
@@ -290,21 +345,34 @@ def calculate_power_snapshot(
 
         p_apt_solar = p_apt * solar_share
         p_apt_grid = p_apt - p_apt_solar
+        p_wb_solar = p_wb * solar_share
+        p_wb_grid = p_wb - p_wb_solar
         p_surplus = p_grid_out
+        # Oscillation-free EV surplus charging target: current excess exported
+        # to the grid plus the solar power the wallbox is already consuming.
+        p_wb_avail = p_surplus + p_wb_solar
     else:
         divisor = max(1.0, float(solar_divisor))
         p_solar_avail = p_solar / divisor
-        p_apt_solar = min(p_apt, p_solar_avail)
-        p_apt_grid = max(0.0, p_apt - p_apt_solar)
-        if p_apt > 0.0:
-            solar_share = p_apt_solar / p_apt
+        p_total = p_apt + p_wb
+        p_total_solar = min(p_total, p_solar_avail)
+        if p_total > 0.0:
+            solar_share = p_total_solar / p_total
         else:
             solar_share = 1.0 if p_solar_avail > 0.0 else 0.0
-        p_surplus = max(0.0, p_solar_avail - p_apt)
+        p_apt_solar = p_apt * solar_share
+        p_apt_grid = max(0.0, p_apt - p_apt_solar)
+        p_wb_solar = p_wb * solar_share
+        p_wb_grid = max(0.0, p_wb - p_wb_solar)
+        p_surplus = max(0.0, p_solar_avail - p_total)
+        p_wb_avail = max(0.0, p_solar_avail - p_apt)
 
     return PowerSnapshot(
         apartment_solar_w=round(p_apt_solar, 1),
         apartment_grid_w=round(p_apt_grid, 1),
         building_solar_share_pct=round(solar_share * 100.0, 1),
         building_surplus_w=round(p_surplus, 1),
+        wallbox_solar_w=round(p_wb_solar, 1),
+        wallbox_grid_w=round(p_wb_grid, 1),
+        wallbox_available_solar_w=round(p_wb_avail, 1),
     )

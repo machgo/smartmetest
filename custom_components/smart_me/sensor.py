@@ -32,6 +32,7 @@ from .const import (
     CONF_GRID_METER,
     CONF_SOLAR_DIVISOR,
     CONF_SOLAR_METER,
+    CONF_WALLBOX_METER,
     DEFAULT_SOLAR_DIVISOR,
     DOMAIN,
     METER_ENERGY_TYPE_NAMES,
@@ -291,14 +292,16 @@ async def async_setup_entry(
     apt_meter = entry.options.get(CONF_APARTMENT_METER)
     solar_meter = entry.options.get(CONF_SOLAR_METER)
     grid_meter = entry.options.get(CONF_GRID_METER)
+    wallbox_meter = entry.options.get(CONF_WALLBOX_METER)
     solar_divisor = float(entry.options.get(CONF_SOLAR_DIVISOR, DEFAULT_SOLAR_DIVISOR))
 
     if apt_meter and solar_meter:
         _LOGGER.debug(
-            "Setting up Energy Dashboard virtual sensors (apartment=%s, solar=%s, grid=%s, divisor=%s)",
+            "Setting up Energy Dashboard virtual sensors (apartment=%s, solar=%s, grid=%s, wallbox=%s, divisor=%s)",
             apt_meter,
             solar_meter,
             grid_meter,
+            wallbox_meter,
             solar_divisor,
         )
         entities.extend(
@@ -309,6 +312,7 @@ async def async_setup_entry(
                     apartment_meter_id=apt_meter,
                     solar_meter_id=solar_meter,
                     grid_meter_id=grid_meter,
+                    wallbox_meter_id=wallbox_meter,
                     solar_divisor=solar_divisor,
                     kind="grid",
                     name="Apartment Grid Energy",
@@ -320,6 +324,7 @@ async def async_setup_entry(
                     apartment_meter_id=apt_meter,
                     solar_meter_id=solar_meter,
                     grid_meter_id=grid_meter,
+                    wallbox_meter_id=wallbox_meter,
                     solar_divisor=solar_divisor,
                     kind="solar",
                     name="Apartment Solar Energy",
@@ -331,6 +336,7 @@ async def async_setup_entry(
                     apartment_meter_id=apt_meter,
                     solar_meter_id=solar_meter,
                     grid_meter_id=grid_meter,
+                    wallbox_meter_id=wallbox_meter,
                     solar_divisor=solar_divisor,
                     kind="grid",
                     name="Apartment Grid Power",
@@ -344,6 +350,7 @@ async def async_setup_entry(
                     apartment_meter_id=apt_meter,
                     solar_meter_id=solar_meter,
                     grid_meter_id=grid_meter,
+                    wallbox_meter_id=wallbox_meter,
                     solar_divisor=solar_divisor,
                     kind="solar",
                     name="Apartment Solar Power",
@@ -357,6 +364,7 @@ async def async_setup_entry(
                     apartment_meter_id=apt_meter,
                     solar_meter_id=solar_meter,
                     grid_meter_id=grid_meter,
+                    wallbox_meter_id=wallbox_meter,
                     solar_divisor=solar_divisor,
                     kind="share",
                     name="Building Solar Share",
@@ -371,6 +379,7 @@ async def async_setup_entry(
                     apartment_meter_id=apt_meter,
                     solar_meter_id=solar_meter,
                     grid_meter_id=grid_meter,
+                    wallbox_meter_id=wallbox_meter,
                     solar_divisor=solar_divisor,
                     kind="surplus",
                     name="Building Solar Surplus Power",
@@ -381,6 +390,79 @@ async def async_setup_entry(
                 ),
             ]
         )
+
+        if wallbox_meter:
+            entities.extend(
+                [
+                    SmartMeVirtualEnergySensor(
+                        coordinator=coordinator,
+                        entry_id=entry.entry_id,
+                        apartment_meter_id=apt_meter,
+                        solar_meter_id=solar_meter,
+                        grid_meter_id=grid_meter,
+                        wallbox_meter_id=wallbox_meter,
+                        solar_divisor=solar_divisor,
+                        kind="wallbox_grid",
+                        name="Wallbox Grid Energy",
+                        unique_id_suffix="wallbox_grid_energy",
+                    ),
+                    SmartMeVirtualEnergySensor(
+                        coordinator=coordinator,
+                        entry_id=entry.entry_id,
+                        apartment_meter_id=apt_meter,
+                        solar_meter_id=solar_meter,
+                        grid_meter_id=grid_meter,
+                        wallbox_meter_id=wallbox_meter,
+                        solar_divisor=solar_divisor,
+                        kind="wallbox_solar",
+                        name="Wallbox Solar Energy",
+                        unique_id_suffix="wallbox_solar_energy",
+                    ),
+                    SmartMeVirtualPowerSensor(
+                        coordinator=coordinator,
+                        entry_id=entry.entry_id,
+                        apartment_meter_id=apt_meter,
+                        solar_meter_id=solar_meter,
+                        grid_meter_id=grid_meter,
+                        wallbox_meter_id=wallbox_meter,
+                        solar_divisor=solar_divisor,
+                        kind="wallbox_grid",
+                        name="Wallbox Grid Power",
+                        unique_id_suffix="wallbox_grid_power",
+                        device_class=SensorDeviceClass.POWER,
+                        unit=UnitOfPower.WATT,
+                    ),
+                    SmartMeVirtualPowerSensor(
+                        coordinator=coordinator,
+                        entry_id=entry.entry_id,
+                        apartment_meter_id=apt_meter,
+                        solar_meter_id=solar_meter,
+                        grid_meter_id=grid_meter,
+                        wallbox_meter_id=wallbox_meter,
+                        solar_divisor=solar_divisor,
+                        kind="wallbox_solar",
+                        name="Wallbox Solar Power",
+                        unique_id_suffix="wallbox_solar_power",
+                        device_class=SensorDeviceClass.POWER,
+                        unit=UnitOfPower.WATT,
+                    ),
+                    SmartMeVirtualPowerSensor(
+                        coordinator=coordinator,
+                        entry_id=entry.entry_id,
+                        apartment_meter_id=apt_meter,
+                        solar_meter_id=solar_meter,
+                        grid_meter_id=grid_meter,
+                        wallbox_meter_id=wallbox_meter,
+                        solar_divisor=solar_divisor,
+                        kind="wallbox_available_solar",
+                        name="Wallbox Available Solar Power",
+                        unique_id_suffix="wallbox_available_solar_power",
+                        device_class=SensorDeviceClass.POWER,
+                        unit=UnitOfPower.WATT,
+                        icon="mdi:ev-station",
+                    ),
+                ]
+            )
 
     _LOGGER.debug("Total sensor entities to register: %d", len(entities))
     async_add_entities(entities)
@@ -476,6 +558,7 @@ class SmartMeVirtualEnergySensor(
         apartment_meter_id: str,
         solar_meter_id: str,
         grid_meter_id: str | None,
+        wallbox_meter_id: str | None,
         solar_divisor: float,
         kind: str,
         name: str,
@@ -486,6 +569,7 @@ class SmartMeVirtualEnergySensor(
         self._apartment_meter_id = apartment_meter_id
         self._solar_meter_id = solar_meter_id
         self._grid_meter_id = grid_meter_id
+        self._wallbox_meter_id = wallbox_meter_id
         self._solar_divisor = solar_divisor
         self._kind = kind
         self._attr_name = name
@@ -538,12 +622,16 @@ class SmartMeVirtualEnergySensor(
         apt_dev = _find_device(devices, self._apartment_meter_id)
         solar_dev = _find_device(devices, self._solar_meter_id)
         grid_dev = _find_device(devices, self._grid_meter_id)
+        wallbox_dev = _find_device(devices, self._wallbox_meter_id)
 
+        require_wallbox = self._kind in ("wallbox_grid", "wallbox_solar")
         current = extract_meter_counters(
             apt_dev,
             solar_dev,
             grid_dev,
+            wallbox_dev,
             require_grid=bool(self._grid_meter_id),
+            require_wallbox=require_wallbox,
         )
         if current is None:
             return
@@ -554,11 +642,14 @@ class SmartMeVirtualEnergySensor(
                 current,
                 solar_divisor=self._solar_divisor,
             )
-            delta = (
-                step.apartment_solar_kwh
-                if self._kind == "solar"
-                else step.apartment_grid_kwh
-            )
+            if self._kind == "solar":
+                delta = step.apartment_solar_kwh
+            elif self._kind == "grid":
+                delta = step.apartment_grid_kwh
+            elif self._kind == "wallbox_solar":
+                delta = step.wallbox_solar_kwh
+            else:
+                delta = step.wallbox_grid_kwh
             base = self._attr_native_value if self._attr_native_value is not None else 0.0
             self._attr_native_value = round(base + delta, 6)
             self._last_solar_share_pct = round(step.solar_share * 100.0, 1)
@@ -581,6 +672,7 @@ class SmartMeVirtualPowerSensor(
         apartment_meter_id: str,
         solar_meter_id: str,
         grid_meter_id: str | None,
+        wallbox_meter_id: str | None,
         solar_divisor: float,
         kind: str,
         name: str,
@@ -594,6 +686,7 @@ class SmartMeVirtualPowerSensor(
         self._apartment_meter_id = apartment_meter_id
         self._solar_meter_id = solar_meter_id
         self._grid_meter_id = grid_meter_id
+        self._wallbox_meter_id = wallbox_meter_id
         self._solar_divisor = solar_divisor
         self._kind = kind
         self._attr_name = name
@@ -610,12 +703,19 @@ class SmartMeVirtualPowerSensor(
     @property
     def native_value(self) -> float | None:
         devices = self.coordinator.data or []
+        require_wallbox = self._kind in (
+            "wallbox_grid",
+            "wallbox_solar",
+            "wallbox_available_solar",
+        )
         snapshot = calculate_power_snapshot(
             _find_device(devices, self._apartment_meter_id),
             _find_device(devices, self._solar_meter_id),
             _find_device(devices, self._grid_meter_id),
+            _find_device(devices, self._wallbox_meter_id),
             solar_divisor=self._solar_divisor,
             require_grid=bool(self._grid_meter_id),
+            require_wallbox=require_wallbox,
         )
         if snapshot is None:
             return None
@@ -627,4 +727,10 @@ class SmartMeVirtualPowerSensor(
             return snapshot.building_solar_share_pct
         if self._kind == "surplus":
             return snapshot.building_surplus_w
+        if self._kind == "wallbox_solar":
+            return snapshot.wallbox_solar_w
+        if self._kind == "wallbox_grid":
+            return snapshot.wallbox_grid_w
+        if self._kind == "wallbox_available_solar":
+            return snapshot.wallbox_available_solar_w
         return None

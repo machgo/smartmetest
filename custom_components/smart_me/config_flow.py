@@ -30,6 +30,7 @@ from .const import (
     CONF_GRID_METER,
     CONF_SOLAR_DIVISOR,
     CONF_SOLAR_METER,
+    CONF_WALLBOX_METER,
     DEFAULT_SOLAR_DIVISOR,
     DOMAIN,
 )
@@ -114,12 +115,13 @@ class SmartMeOptionsFlow(OptionsFlow):
             apt = user_input.get(CONF_APARTMENT_METER) or ""
             solar = user_input.get(CONF_SOLAR_METER) or ""
             grid = user_input.get(CONF_GRID_METER) or ""
+            wallbox = user_input.get(CONF_WALLBOX_METER) or ""
             divisor = float(user_input.get(CONF_SOLAR_DIVISOR, DEFAULT_SOLAR_DIVISOR))
 
-            selected = [m for m in (apt, solar, grid) if m]
+            selected = [m for m in (apt, solar, grid, wallbox) if m]
             if bool(apt) != bool(solar):
                 errors["base"] = "missing_meter"
-            elif grid and not (apt and solar):
+            elif (grid or wallbox) and not (apt and solar):
                 errors["base"] = "missing_meter"
             elif len(selected) != len(set(selected)):
                 errors["base"] = "duplicate_meter"
@@ -131,6 +133,7 @@ class SmartMeOptionsFlow(OptionsFlow):
                         CONF_APARTMENT_METER: apt or None,
                         CONF_SOLAR_METER: solar or None,
                         CONF_GRID_METER: grid or None,
+                        CONF_WALLBOX_METER: wallbox or None,
                         CONF_SOLAR_DIVISOR: max(1.0, divisor),
                     },
                 )
@@ -139,13 +142,14 @@ class SmartMeOptionsFlow(OptionsFlow):
         current_apt = current.get(CONF_APARTMENT_METER) or ""
         current_solar = current.get(CONF_SOLAR_METER) or ""
         current_grid = current.get(CONF_GRID_METER) or ""
+        current_wallbox = current.get(CONF_WALLBOX_METER) or ""
         current_divisor = float(
             current.get(CONF_SOLAR_DIVISOR, DEFAULT_SOLAR_DIVISOR)
         )
 
         # Ensure previously saved IDs remain valid options even if temporarily absent
         known_ids = {opt["value"] for opt in meter_options}
-        for saved_id in (current_apt, current_solar, current_grid):
+        for saved_id in (current_apt, current_solar, current_grid, current_wallbox):
             if saved_id and saved_id not in known_ids:
                 meter_options.append(
                     SelectOptionDict(value=saved_id, label=f"{saved_id} (offline)")
@@ -169,6 +173,9 @@ class SmartMeOptionsFlow(OptionsFlow):
                 ): meter_selector,
                 vol.Optional(
                     CONF_GRID_METER, default=current_grid
+                ): meter_selector,
+                vol.Optional(
+                    CONF_WALLBOX_METER, default=current_wallbox
                 ): meter_selector,
                 vol.Optional(
                     CONF_SOLAR_DIVISOR, default=current_divisor
