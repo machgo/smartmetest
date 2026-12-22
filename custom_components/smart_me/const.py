@@ -2,6 +2,13 @@ DOMAIN = "smart_me"
 API_BASE_URL = "https://api.smart-me.com/api"
 DEFAULT_SCAN_INTERVAL = 60  # seconds
 
+# Options Flow keys for Energy Dashboard / ZEV virtual sensors
+CONF_APARTMENT_METER = "apartment_meter"
+CONF_SOLAR_METER = "solar_meter"
+CONF_GRID_METER = "grid_meter"
+CONF_SOLAR_DIVISOR = "solar_divisor"
+DEFAULT_SOLAR_DIVISOR = 1.0
+
 METER_ENERGY_TYPE_NAMES: dict[int, str] = {
     0: "Unknown",
     1: "Electricity",

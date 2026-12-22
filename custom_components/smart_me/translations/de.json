@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit Smart-me verbinden",
+        "description": "Gib deine Smart-me Zugangsdaten ein.",
+        "data": {
+          "username": "Benutzername (E-Mail)",
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zur Smart-me API fehlgeschlagen. Bitte Internetverbindung prüfen.",
+      "invalid_auth": "Ungültiger Benutzername oder falsches Passwort."
+    },
+    "abort": {
+      "already_configured": "Dieser Smart-me Account ist bereits konfiguriert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Energy Dashboard / Gemeinschafts-Solar (ZEV)",
+        "description": "Wähle deine Zähler aus, um virtuelle Sensoren für den Solar- und Netzverbrauch deiner Wohnung im Home Assistant Energy Dashboard zu erstellen. Alle Felder leer lassen zum Deaktivieren.",
+        "data": {
+          "apartment_meter": "Wohnungszähler (dein Verbrauch)",
+          "solar_meter": "Solarzähler (Gemeinschafts-PV)",
+          "grid_meter": "Hauptzähler / Netzanschluss (optional, für exakte ZEV-Berechnung)",
+          "solar_divisor": "Solar-Teiler (nur ohne Hauptzähler verwendet)"
+        },
+        "data_description": {
+          "grid_meter": "Wenn ausgewählt, wird der Solaranteil deiner Wohnung exakt aus dem Solar-/Netz-Verhältnis des gesamten Gebäudes berechnet (ZEV). Wenn leer, wird der Solarzähler geteilt durch den Solar-Teiler als Pool verwendet.",
+          "solar_divisor": "1 = gesamter Solarzähler als Pool (100 % Solar, solange PV >= dein Verbrauch). Auf die Anzahl Wohnungen (z. B. 16) stellen für einen gleichmäßigen Anteil."
+        }
+      }
+    },
+    "error": {
+      "missing_meter": "Bitte sowohl einen Wohnungszähler als auch einen Solarzähler auswählen (oder alle leer lassen zum Deaktivieren).",
+      "duplicate_meter": "Jeder ausgewählte Zähler muss ein anderes Gerät sein."
+    }
+  }
+}

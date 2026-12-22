@@ -7,6 +7,7 @@ import aiohttp
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import API_BASE_URL, DEFAULT_SCAN_INTERVAL, DOMAIN
@@ -29,40 +30,40 @@ class SmartMeDataUpdateCoordinator(DataUpdateCoordinator[list[dict]]):
         url = f"{API_BASE_URL}/Devices"
         _LOGGER.debug("Fetching devices from %s (user: %s)", url, self._username)
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(
-                    url,
-                    auth=aiohttp.BasicAuth(self._username, self._password),
-                    timeout=aiohttp.ClientTimeout(total=30),
-                ) as response:
-                    _LOGGER.debug(
-                        "API response status: %s %s", response.status, response.reason
-                    )
-                    if response.status == 401:
-                        raise ConfigEntryAuthFailed("Invalid credentials")
-                    response.raise_for_status()
-                    raw = await response.json()
+            session = async_get_clientsession(self.hass)
+            async with session.get(
+                url,
+                auth=aiohttp.BasicAuth(self._username, self._password),
+                timeout=aiohttp.ClientTimeout(total=30),
+            ) as response:
+                _LOGGER.debug(
+                    "API response status: %s %s", response.status, response.reason
+                )
+                if response.status == 401:
+                    raise ConfigEntryAuthFailed("Invalid credentials")
+                response.raise_for_status()
+                raw = await response.json()
 
-                    if not isinstance(raw, list):
-                        _LOGGER.error("Expected a list from API, got: %s", type(raw))
-                        return []
+                if not isinstance(raw, list):
+                    _LOGGER.error("Expected a list from API, got: %s", type(raw))
+                    return []
 
-                    # The API returns PascalCase keys; normalise to camelCase so
-                    # field names match the sensor descriptions (e.g. Id → id).
-                    data = [_to_camel_case(device) for device in raw]
+                # The API returns PascalCase keys; normalise to camelCase so
+                # field names match the sensor descriptions (e.g. Id → id).
+                data = [_to_camel_case(device) for device in raw]
 
-                    if data:
-                        _LOGGER.debug("Raw keys on first device: %s", list(raw[0].keys()))
+                if data:
+                    _LOGGER.debug("Raw keys on first device: %s", list(raw[0].keys()))
 
-                    _LOGGER.debug(
-                        "API returned %d device(s): %s",
-                        len(data),
-                        [
-                            {"id": d.get("id"), "name": d.get("name"), "serial": d.get("serial")}
-                            for d in data
-                        ],
-                    )
-                    return data
+                _LOGGER.debug(
+                    "API returned %d device(s): %s",
+                    len(data),
+                    [
+                        {"id": d.get("id"), "name": d.get("name"), "serial": d.get("serial")}
+                        for d in data
+                    ],
+                )
+                return data
         except aiohttp.ClientError as err:
             raise UpdateFailed(f"Error communicating with smart-me API: {err}") from err
 

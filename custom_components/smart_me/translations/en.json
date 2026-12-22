@@ -17,5 +17,27 @@
     "abort": {
       "already_configured": "This Smart-me account is already configured."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Energy Dashboard / Shared Solar (ZEV)",
+        "description": "Select your meters to create virtual Apartment Solar Energy and Apartment Grid Energy sensors for the Home Assistant Energy Dashboard. Leave all meters empty to disable.",
+        "data": {
+          "apartment_meter": "Apartment meter (your consumption)",
+          "solar_meter": "Solar meter (shared PV production)",
+          "grid_meter": "Main building grid meter (optional, enables exact ZEV calculation)",
+          "solar_divisor": "Solar pool divisor (only used without main grid meter)"
+        },
+        "data_description": {
+          "grid_meter": "When selected, your apartment's solar share is calculated from the building's exact solar vs. grid ratio (ZEV). When empty, the solar meter divided by the divisor is used as your available solar pool.",
+          "solar_divisor": "1 = full solar meter as pool (100% solar as long as PV >= your consumption). Set to the number of apartments (e.g. 16) for an equal share."
+        }
+      }
+    },
+    "error": {
+      "missing_meter": "Please select both an Apartment meter and a Solar meter (or leave all empty to disable).",
+      "duplicate_meter": "Each selected meter must be a different device."
+    }
   }
 }
