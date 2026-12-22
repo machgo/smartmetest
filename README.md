@@ -28,14 +28,20 @@ In multi-apartment buildings (e.g. a ZEV) where a single shared solar meter cove
    - **Solar meter**: the building's shared PV meter
    - **Main building grid meter** *(optional, recommended)*: the building's bidirectional grid meter. When selected, the integration calculates your exact ZEV solar share per interval (100% solar whenever the building does not import from the grid, and exact proportional solar share otherwise).
    - **Solar pool divisor** *(only used without a main grid meter)*: `1` uses the full solar meter as available pool; set to the number of apartments (e.g. `16`) for a proportional share.
-3. Save — a new **Smart-me Energy Dashboard** device is created with persistent (`total_increasing`) and live sensors:
-   - `Apartment Grid Energy` (`kWh`)
-   - `Apartment Solar Energy` (`kWh`)
-   - `Apartment Grid Power` (`W`)
-   - `Apartment Solar Power` (`W`)
-   - `Building Solar Share` (`%`)
-   - `Building Solar Surplus Power` (`W`)
+3. Save — a new **Smart-me Energy Dashboard** device is created with persistent (`total_increasing`) energy sensors and live power/status sensors:
+   - `Apartment Grid Energy` (`kWh`) — cumulative grid consumption of your apartment
+   - `Apartment Solar Energy` (`kWh`) — cumulative solar consumption of your apartment
+   - `Apartment Grid Power` (`W`) — live grid power drawn by your apartment
+   - `Apartment Solar Power` (`W`) — live solar power used by your apartment
+   - `Building Solar Share` (`%`) — live solar share of the building (0–100%), useful for automations (e.g. start appliances when at 100%)
+   - `Building Solar Surplus Power` (`W`) — live excess solar power exported to the grid (shows how much free PV capacity is currently left)
 4. In Home Assistant **Settings → Dashboards → Energy**:
-   - **Electricity grid → Grid consumption**: select **Apartment Grid Energy**
+   - **Electricity grid → Grid consumption**: select **Apartment Grid Energy** *(optional: set your grid electricity price here)*
+   - **Electricity grid → Grid power** *(if available in your HA version)*: select **Apartment Grid Power**
    - **Solar panels → Solar production**: select **Apartment Solar Energy**
-   - Leave **Return to grid** empty (the split ensures `Grid consumption + Solar production = Apartment total consumption`).
+   - **Solar panels → Solar power** *(if available in your HA version)*: select **Apartment Solar Power**
+   - **Return to grid**: leave **empty** (since `Apartment Solar Energy` already represents only your self-consumed solar share, ensuring `Grid consumption + Solar production = Apartment total consumption`)
+   - Do **not** add the raw apartment, solar, or main grid meters to the Energy Dashboard at the same time to avoid double counting.
+
+> **Note:** The new sensors appear in the Energy Dashboard dropdowns after their first update (about 1–2 minutes after saving the options). Live power sensors are optional in the Energy Dashboard and can also be used on regular Lovelace dashboards or in automations.
+
