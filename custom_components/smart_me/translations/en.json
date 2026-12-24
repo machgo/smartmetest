@@ -24,6 +24,7 @@
         "title": "Energy Dashboard / Shared Solar (ZEV)",
         "description": "Select your meters to create virtual Apartment Solar Energy and Apartment Grid Energy sensors for the Home Assistant Energy Dashboard. Leave all meters empty to disable.",
         "data": {
+          "scan_interval": "Polling interval (seconds)",
           "apartment_meter": "Apartment meter (your consumption)",
           "solar_meter": "Solar meter (shared PV production)",
           "grid_meter": "Main building grid meter (optional, enables exact ZEV calculation)",
@@ -31,6 +32,7 @@
           "solar_divisor": "Solar pool divisor (only used without main grid meter)"
         },
         "data_description": {
+          "scan_interval": "How often to poll the Smart-me API (10–3600 seconds, default 60). Lower values give faster live power updates; avoid going too low if you see API rate-limit errors.",
           "grid_meter": "When selected, your apartment's solar share is calculated from the building's exact solar vs. grid ratio (ZEV). When empty, the solar meter divided by the divisor is used as your available solar pool.",
           "wallbox_meter": "Optional separate smart-me meter for your EV wallbox. Creates Wallbox Solar/Grid energy & power sensors plus an oscillation-free Wallbox Available Solar Power sensor for PV surplus charging.",
           "solar_divisor": "1 = full solar meter as pool (100% solar as long as PV >= your consumption). Set to the number of apartments (e.g. 16) for an equal share."

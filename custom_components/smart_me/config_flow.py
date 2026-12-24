@@ -28,11 +28,15 @@ from .const import (
     API_BASE_URL,
     CONF_APARTMENT_METER,
     CONF_GRID_METER,
+    CONF_SCAN_INTERVAL,
     CONF_SOLAR_DIVISOR,
     CONF_SOLAR_METER,
     CONF_WALLBOX_METER,
+    DEFAULT_SCAN_INTERVAL,
     DEFAULT_SOLAR_DIVISOR,
     DOMAIN,
+    MAX_SCAN_INTERVAL,
+    MIN_SCAN_INTERVAL,
 )
 
 STEP_USER_DATA_SCHEMA = vol.Schema(
@@ -117,6 +121,9 @@ class SmartMeOptionsFlow(OptionsFlow):
             grid = user_input.get(CONF_GRID_METER) or ""
             wallbox = user_input.get(CONF_WALLBOX_METER) or ""
             divisor = float(user_input.get(CONF_SOLAR_DIVISOR, DEFAULT_SOLAR_DIVISOR))
+            scan_interval = int(
+                user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+            )
 
             selected = [m for m in (apt, solar, grid, wallbox) if m]
             if bool(apt) != bool(solar):
@@ -130,6 +137,9 @@ class SmartMeOptionsFlow(OptionsFlow):
                 return self.async_create_entry(
                     title="",
                     data={
+                        CONF_SCAN_INTERVAL: max(
+                            MIN_SCAN_INTERVAL, min(MAX_SCAN_INTERVAL, scan_interval)
+                        ),
                         CONF_APARTMENT_METER: apt or None,
                         CONF_SOLAR_METER: solar or None,
                         CONF_GRID_METER: grid or None,
@@ -139,6 +149,9 @@ class SmartMeOptionsFlow(OptionsFlow):
                 )
 
         current = self.config_entry.options
+        current_scan_interval = int(
+            current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+        )
         current_apt = current.get(CONF_APARTMENT_METER) or ""
         current_solar = current.get(CONF_SOLAR_METER) or ""
         current_grid = current.get(CONF_GRID_METER) or ""
@@ -165,6 +178,17 @@ class SmartMeOptionsFlow(OptionsFlow):
 
         schema = vol.Schema(
             {
+                vol.Optional(
+                    CONF_SCAN_INTERVAL, default=current_scan_interval
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=MIN_SCAN_INTERVAL,
+                        max=MAX_SCAN_INTERVAL,
+                        step=5,
+                        unit_of_measurement="s",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
                 vol.Optional(
                     CONF_APARTMENT_METER, default=current_apt
                 ): meter_selector,

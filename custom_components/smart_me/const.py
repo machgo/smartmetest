@@ -1,8 +1,11 @@
 DOMAIN = "smart_me"
 API_BASE_URL = "https://api.smart-me.com/api"
 DEFAULT_SCAN_INTERVAL = 60  # seconds
+MIN_SCAN_INTERVAL = 10  # seconds
+MAX_SCAN_INTERVAL = 3600  # seconds
 
 # Options Flow keys for Energy Dashboard / ZEV virtual sensors
+CONF_SCAN_INTERVAL = "scan_interval"
 CONF_APARTMENT_METER = "apartment_meter"
 CONF_SOLAR_METER = "solar_meter"
 CONF_GRID_METER = "grid_meter"
